@@ -1,0 +1,12 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: legacy-payment-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.1 TLSv1.2"
+    nginx.ingress.kubernetes.io/ssl-ciphers: "TLS_RSA_WITH_AES_128_CBC_SHA"
+spec:
+  tls:
+    - hosts:
+        - pay.example.com
+      secretName: pay-tls-secret

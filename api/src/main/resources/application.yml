@@ -1,0 +1,21 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: tls-inspector-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/tls_inspector?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${DB_USER:tls_inspector}
+    password: ${DB_PASSWORD:tls_inspector}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQLDialect
+  flyway:
+    enabled: true
+    locations: ${FLYWAY_LOCATIONS:filesystem:../db/migrations}

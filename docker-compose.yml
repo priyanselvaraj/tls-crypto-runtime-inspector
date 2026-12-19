@@ -1,0 +1,39 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: tls-inspector-mysql
+    environment:
+      MYSQL_DATABASE: tls_inspector
+      MYSQL_USER: tls_inspector
+      MYSQL_PASSWORD: tls_inspector
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - tls_inspector_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    image: maven:3.9-eclipse-temurin-21
+    container_name: tls-inspector-api
+    working_dir: /workspace/api
+    volumes:
+      - .:/workspace
+    command: mvn spring-boot:run
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/tls_inspector?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USER: tls_inspector
+      DB_PASSWORD: tls_inspector
+      FLYWAY_LOCATIONS: filesystem:/workspace/db/migrations
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  tls_inspector_mysql_data:

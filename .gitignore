@@ -1,0 +1,18 @@
+# Rust
+/cli/target/
+**/*.rs.bk
+
+# Java / Maven
+/api/target/
+*.iml
+.idea/
+
+# Node / Web
+/web/node_modules/
+/web/dist/
+*.tsbuildinfo
+
+# Environment & OS
+.env
+.DS_Store
+Thumbs.db
