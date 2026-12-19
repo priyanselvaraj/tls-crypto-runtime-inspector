@@ -1,3 +1,4 @@
+use anyhow::Context;
 use clap::{Parser, Subcommand};
 use serde::Serialize;
 use serde_json::json;
@@ -7,6 +8,7 @@ use std::process::ExitCode;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "UPPERCASE")]
+#[allow(dead_code)]
 enum Severity {
     Critical,
     High,
@@ -113,28 +115,43 @@ fn inspect_k8s_yaml_local(yaml: &str) -> Vec<TlsFinding> {
 }
 
 fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("error: {err:#}");
+            ExitCode::from(2)
+        }
+    }
+}
+
+fn run() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    let res: anyhow::Result<()> = match cli.command {
+    match cli.command {
         Commands::Probe { host, port, env, api_url } => {
             let endpoint = format!("{}/api/v1/tls/probe", api_url.trim_end_matches('/'));
-            let resp = ureq::post(&endpoint).send_json(json!({
-                "host": host,
-                "port": port,
-                "environmentName": env,
-            }))?;
+            let resp = ureq::post(&endpoint)
+                .send_json(json!({
+                    "host": host,
+                    "port": port,
+                    "environmentName": env,
+                }))
+                .with_context(|| format!("Failed to probe TLS via {endpoint}"))?;
             let body: serde_json::Value = resp.into_json()?;
             println!("{}", serde_json::to_string_pretty(&body)?);
             Ok(())
         }
         Commands::K8s { file, env, api_url } => {
-            let yaml = fs::read_to_string(&file)?;
+            let yaml = fs::read_to_string(&file)
+                .with_context(|| format!("Failed to read {}", file.display()))?;
             if let Some(base_url) = api_url {
                 let endpoint = format!("{}/api/v1/tls/inspect-k8s", base_url.trim_end_matches('/'));
-                let resp = ureq::post(&endpoint).send_json(json!({
-                    "yamlContent": yaml,
-                    "name": file.file_name().and_then(|n| n.to_str()).unwrap_or("ingress.yaml"),
-                    "environmentName": env,
-                }))?;
+                let resp = ureq::post(&endpoint)
+                    .send_json(json!({
+                        "yamlContent": yaml,
+                        "name": file.file_name().and_then(|n| n.to_str()).unwrap_or("ingress.yaml"),
+                        "environmentName": env,
+                    }))
+                    .with_context(|| format!("Failed to inspect K8s manifest via {endpoint}"))?;
                 let body: serde_json::Value = resp.into_json()?;
                 println!("{}", serde_json::to_string_pretty(&body)?);
             } else {
@@ -142,14 +159,6 @@ fn main() -> ExitCode {
                 println!("{}", serde_json::to_string_pretty(&findings)?);
             }
             Ok(())
-        }
-    };
-
-    match res {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(err) => {
-            eprintln!("error: {err:#}");
-            ExitCode::from(2)
         }
     }
 }
